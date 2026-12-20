@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -202,11 +204,27 @@ fun RemindLaterScreen(vm: ReminderViewModel) {
                         } }
                         item { TextButton(onClick = { appSettings() }) { Text("Manage Android permissions") } }
                         item {
+                            val monitoring by vm.wifiMonitoringEnabled.collectAsStateWithLifecycle()
+                            val monitoringStatus by vm.wifiMonitoringStatus.collectAsStateWithLifecycle()
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Monitor Wi-Fi in background", fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        (if (monitoring) monitoringStatus else null)
+                                            ?: "Shows a running notification while an arrival reminder for a saved Wi-Fi network is armed.",
+                                        color = Muted, style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                Switch(checked = monitoring, onCheckedChange = vm::setWifiMonitoring,
+                                    modifier = Modifier.semantics { contentDescription = "Monitor Wi-Fi in background" })
+                            }
+                        }
+                        item {
                             Text("WHAT TO EXPECT", style = MaterialTheme.typography.labelMedium, letterSpacing = 1.5.sp, color = Muted)
                             Spacer(Modifier.height(10.dp))
                             Text("Arrival areas are approximate. Background alerts may take a few minutes. “While there” waits for about two minutes of dwell time. All reminders target your next visit.", color = Muted)
                             Spacer(Modifier.height(10.dp))
-                            Text("Geofencing works while this app's process is closed. Wi-Fi connection detection is an extra signal while the process is alive; it is not an always-on background Wi-Fi monitor. Strict Wi-Fi reminders can be missed if the connection happens later.", color = Muted)
+                            Text("Geofencing works without the app open. For Wi-Fi arrivals with the screen off, turn on background Wi-Fi monitoring. Wi-Fi does not trigger departure or dwell reminders.", color = Muted)
                             Spacer(Modifier.height(10.dp))
                             Text("Google Play services is required. Force-stopping the app pauses detection until you reopen it. Phone battery restrictions can delay events.", color = Muted)
                         }

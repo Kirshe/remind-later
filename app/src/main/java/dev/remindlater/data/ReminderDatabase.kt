@@ -10,6 +10,14 @@ interface ReminderDao {
     @Query("SELECT * FROM events ORDER BY timestamp DESC LIMIT 50") fun observeEvents(): Flow<List<DetectionEvent>>
     @Query("SELECT * FROM places") suspend fun places(): List<Place>
     @Query("SELECT * FROM reminders WHERE state = 'ARMED'") suspend fun armed(): List<Reminder>
+    @Query("""
+        SELECT EXISTS(
+            SELECT 1 FROM reminders JOIN places ON reminders.placeId = places.id
+            WHERE reminders.state = 'ARMED' AND reminders.trigger = 'ARRIVE'
+                AND TRIM(places.wifiSsid) <> ''
+        )
+    """)
+    fun observeArmedWifiArrivals(): Flow<Boolean>
     @Query("SELECT * FROM reminders WHERE id = :id") suspend fun reminder(id: String): Reminder?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(place: Place)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(reminder: Reminder)

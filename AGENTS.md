@@ -7,7 +7,7 @@ Remind Later is a local-only Android app for one-shot reminders tied to places: 
 ## Architecture & Data Flow
 
 - `MainActivity` hosts the Compose UI. `ReminderViewModel` exposes Room data as `StateFlow`; Compose collects it with `collectAsStateWithLifecycle`. The ViewModel validates edits, writes to Room, and calls `LocationEngine.sync()` to update geofences for places with armed reminders.
-- Play services sends geofence broadcasts to `GeofenceReceiver` even when the app process is absent. Wi-Fi callbacks feed the same engine **only while the process lives**. An existing connection at startup is not an arrival. Wi-Fi can trigger arrival or confirm a geofence arrival/dwell; it cannot trigger dwell or departure on its own.
+- Play services sends geofence broadcasts to `GeofenceReceiver` even when the app process is absent. Opt-in `WifiMonitoringService` keeps the process alive with a running notification only while armed arrivals have saved Wi-Fi. Reuse the app-scoped callback; don't add polling or a second listener. Existing connections at process startup are not arrivals. Wi-Fi can trigger arrival or confirm a geofence arrival/dwell; it cannot trigger dwell or departure on its own.
 - The engine serializes signal handling, tracks visits in Room, and delegates eligibility to `TriggerRules` before posting a notification. Reminders transition `ARMED → FIRED → DONE`; **Next visit** rearms them. Keep geofence registration free of initial triggers and preserve the arming-time guard so a reminder does not fire for an earlier visit. Notification denial leaves the reminder armed.
 
 ## Key Directories

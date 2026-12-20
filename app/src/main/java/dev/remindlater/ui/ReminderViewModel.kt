@@ -17,6 +17,9 @@ class ReminderViewModel(application: Application) : AndroidViewModel(application
     val status = app.engine.status
     val error = MutableStateFlow<String?>(null)
     val engine get() = app.engine
+    val wifiMonitoringEnabled = app.wifiMonitoring.enabled
+    val wifiMonitoringStatus = app.wifiMonitoring.status.asStateFlow()
+    fun setWifiMonitoring(enabled: Boolean) = app.wifiMonitoring.setEnabled(enabled)
     fun refresh() = perform { engine.sync() }
     fun save(place: Place) = perform {
         require(place.name.isNotBlank()) { "Give this place a name" }

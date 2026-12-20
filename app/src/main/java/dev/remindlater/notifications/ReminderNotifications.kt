@@ -8,6 +8,7 @@ import dev.remindlater.MainActivity
 import dev.remindlater.R
 import dev.remindlater.ReminderApp
 import dev.remindlater.data.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -45,8 +46,13 @@ class ReminderActionReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 withTimeout(8_000) {
-                    app.database.dao().setState(id, if (intent.action == "DONE") "DONE" else "ARMED")
+                    val rearm = intent.action == "REARM"
+                    app.database.dao().setState(id, if (rearm) "ARMED" else "DONE")
                     app.notifications.cancel(id)
+                    if (rearm) {
+                        val monitoring = app.wifiMonitoring
+                        if (monitoring.enabled.value && monitoring.requested.first()) monitoring.start()
+                    }
                     app.engine.sync()
                 }
             } finally { pending.finish() }
