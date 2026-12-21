@@ -13,9 +13,7 @@ object TriggerRules {
     fun shouldFire(reminder: Reminder, signal: String, wifiMatches: Boolean, visitStartedAt: Long = Long.MAX_VALUE): Boolean =
         reminder.state == "ARMED" && reminder.armedAt <= visitStartedAt && when (signal) {
             "WIFI" -> reminder.trigger == "ARRIVE" && wifiMatches
-            "ARRIVE" -> reminder.trigger == "ARRIVE" && (!reminder.requireWifi || wifiMatches)
-            "DWELL" -> reminder.trigger == "DWELL" && (!reminder.requireWifi || wifiMatches)
-            "LEAVE" -> reminder.trigger == "LEAVE" && !reminder.requireWifi
+            "ARRIVE", "DWELL", "LEAVE" -> reminder.trigger == signal
             else -> false
         }
 }

@@ -9,16 +9,13 @@ class TriggerRulesTest {
     private val home = Place(id = "home", name = "Home", latitude = 12.0, longitude = 77.0, wifiSsid = "Home WiFi", wifiBssid = "aa:bb:cc:dd:ee:ff")
     private val reminder = Reminder(id = "task", text = "Water plants", placeId = "home")
 
-    @Test fun arrivalWorksWithoutWifiByDefault() {
+    @Test fun arrivalWorksWithoutWifi() {
         assertTrue(TriggerRules.shouldFire(reminder, "ARRIVE", false))
-    }
-    @Test fun strictArrivalRequiresWifi() {
-        assertFalse(TriggerRules.shouldFire(reminder.copy(requireWifi = true), "ARRIVE", false))
-        assertTrue(TriggerRules.shouldFire(reminder.copy(requireWifi = true), "ARRIVE", true))
     }
     @Test fun deliveredAndCompletedRemindersCannotFireAgain() {
         for (state in listOf("FIRED", "DONE")) for (signal in listOf("ARRIVE", "DWELL", "LEAVE", "WIFI")) {
-            assertFalse(TriggerRules.shouldFire(reminder.copy(state = state), signal, true))
+            val trigger = if (signal == "WIFI") "ARRIVE" else signal
+            assertFalse(TriggerRules.shouldFire(reminder.copy(state = state, trigger = trigger), signal, true))
         }
     }
     @Test fun dwellRequiresDwellEventEvenOnWifi() {
@@ -57,5 +54,10 @@ class TriggerRulesTest {
     }
     @Test fun queuedArrivalFromBeforeArmingDoesNotFire() {
         assertFalse(TriggerRules.shouldFire(reminder.copy(armedAt = 2_000), "ARRIVE", false, visitStartedAt = 1_000))
+    }
+    @Test fun matchingWifiCannotFireAnArrivalArmedDuringTheCurrentVisit() {
+        val arrival = reminder.copy(armedAt = 2_000)
+        assertFalse(TriggerRules.shouldFire(arrival, "WIFI", true, visitStartedAt = 1_000))
+        assertTrue(TriggerRules.shouldFire(arrival, "WIFI", true, visitStartedAt = 3_000))
     }
 }

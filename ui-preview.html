@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remind Later · UI preview</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #172820; --muted: #526258; --green: #285a42; --mint: #e6f1e9;
+    --line: #d9e2db; --canvas: #edf0eb; --paper: #f8faf7; --white: #fff;
+    --app-width: 480px;
+    font: 16px/1.45 system-ui, sans-serif;
+    color: var(--ink); background: var(--canvas);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body, h1, h2, h3, p { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :is(button, input, select, summary):focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .wrap { width: min(100%, var(--app-width)); margin: 24px auto; }
+  .demo { margin-bottom: 12px; padding: 0 12px; color: var(--muted); font-size: .8125rem; }
+  .demo summary { cursor: pointer; width: fit-content; padding: 6px 0; font-weight: 650; }
+  .demo p { margin: 4px 0 10px; }
+  .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  .demo select { font-size: .8125rem; }
+  .app { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 16px; background: var(--white); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 1.3rem; font-weight: 700; }
+  h2 { font-size: 1.05rem; }
+  h3 { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+  .screen { padding: 16px 18px 22px; }
+  .section-label { margin: 22px 0 8px; color: var(--muted); font-size: .875rem; font-weight: 700; }
+  .list { display: grid; gap: 8px; }
+  .card { display: flex; align-items: start; gap: 12px; padding: 12px; background: var(--white); border: 1px solid var(--line); border-radius: 12px; }
+  .card svg { margin-top: 3px; color: var(--green); }
+  .grow { flex: 1; min-width: 0; }
+  .meta, .hint, #feedback, .empty { font-size: .875rem; color: var(--muted); overflow-wrap: anywhere; }
+  .hint { margin-top: 4px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 8px; background: transparent; font-weight: 650; font-size: .875rem; text-align: center; }
+  .btn:hover { background: var(--mint); }
+  .btn.primary { color: var(--white); background: var(--green); }
+  .btn.primary:hover { background: #1c4832; }
+  .btn.outline { border-color: var(--line); background: var(--white); }
+  .btn.outline:hover { background: var(--mint); }
+  .btn.icon { width: 44px; flex: none; padding: 0; }
+  .wide { width: 100%; }
+  .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+  .card .actions { margin-top: 4px; justify-content: flex-start; }
+  .card > .actions { margin: 0 0 0 auto; flex: none; align-self: center; }
+  .card .actions .btn { color: var(--green); padding-inline: 8px; }
+  .paused { margin: 14px 0 0; padding: 12px; border: 1px solid #e5cc82; background: #fff7df; border-radius: 12px; }
+  .paused > p { margin: 3px 0; font-size: .875rem; }
+  #feedback:not(:empty) { margin-top: 8px; }
+  dialog { max-width: min(calc(100% - 20px), 448px); max-height: calc(100dvh - 24px); width: 100%; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); }
+  dialog::backdrop { background: #14221bb3; }
+  .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+  .dialog-head .btn { margin: -8px -8px -8px 0; }
+  .drawer { position: fixed; inset: 0 auto 0 max(0px, calc((100% - var(--app-width)) / 2)); margin: 0; height: 100dvh; max-height: none; width: min(310px, 86vw); border-radius: 0 16px 16px 0; }
+  .drawer nav { display: grid; gap: 6px; }
+  .drawer nav button { justify-content: start; }
+  .drawer nav button[aria-current] { color: var(--green); background: var(--mint); }
+  fieldset { display: grid; gap: 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
+  form, .fields { display: grid; gap: 12px; }
+  label { display: grid; gap: 4px; font-weight: 650; font-size: .875rem; }
+  input, select { width: 100%; min-height: 44px; border: 1px solid #9cac9f; border-radius: 8px; padding: 8px 10px; background: var(--white); font-weight: 400; }
+  .inline-place { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); padding: 12px; }
+  .location-note { font-size: .875rem; color: var(--green); }
+  .location-note.error { color: #972c25; }
+  .permission-step { color: var(--green); font-size: .8125rem; font-weight: 700; }
+  #permission-dialog h2 { margin: 5px 0; }
+  #permission-dialog .actions { margin-top: 16px; }
+  .notification { padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+  .notification + .notification { margin-top: 10px; }
+  .notification small { display: block; color: var(--muted); margin-bottom: 4px; }
+  .notification .actions { margin-top: 4px; justify-content: start; }
+  @media (max-width: 500px) {
+    .wrap { margin: 0 auto; }
+    .demo { margin: 0; padding: 4px 14px; }
+    .app { border-inline: 0; border-radius: 0; }
+    .screen { padding-inline: 14px; }
+  }
+</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8m-8 11a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+</svg>
+<div class="wrap">
+  <details class="demo">
+    <summary>Preview controls</summary>
+    <p>Uses sample data. Location, permissions, and Android notifications are simulated. Reload to reset.</p>
+    <div class="demo-actions">
+      <button class="btn outline" id="first-launch" type="button">First launch</button>
+      <button class="btn outline" id="show-notifications" type="button">Notification preview</button>
+      <label>Demo Wi-Fi<select id="demo-wifi"><option value="Office Wi-Fi">Connected</option><option value="">Not connected</option></select></label>
+    </div>
+  </details>
+  <main class="app" aria-labelledby="screen-title">
+    <header class="bar">
+      <button class="btn icon" id="open-menu" type="button" aria-label="Open menu" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <h1 id="screen-title">Reminders</h1>
+    </header>
+    <section class="screen" id="reminders" aria-label="Reminders">
+      <button class="btn primary wide" id="new-reminder" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg> New reminder</button>
+      <div class="paused" id="paused" hidden>
+        <strong>Reminders are paused</strong>
+        <p id="paused-reason"></p>
+        <button class="btn outline" id="review-permissions" type="button">Review permissions</button>
+      </div>
+      <p id="feedback" role="status"></p>
+      <h2 class="section-label">Upcoming</h2>
+      <div class="list" id="upcoming-list"></div>
+      <section id="delivered" aria-labelledby="delivered-label">
+        <h2 class="section-label" id="delivered-label">Delivered</h2>
+        <div class="list" id="delivered-list"></div>
+      </section>
+      <details id="completed" hidden><summary class="section-label">Completed</summary><div class="list" id="completed-list"></div></details>
+    </section>
+    <section class="screen" id="places" aria-label="Saved places" hidden>
+      <button class="btn outline wide" id="new-place" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg> Add a place</button>
+      <h2 class="section-label">Your places</h2>
+      <div class="list" id="place-list"></div>
+    </section>
+  </main>
+</div>
+
+<dialog class="drawer" id="menu" aria-labelledby="menu-title">
+  <header class="dialog-head"><h2 id="menu-title">Remind Later</h2><button class="btn icon" type="button" data-close aria-label="Close menu"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <nav aria-label="App navigation">
+    <button class="btn" type="button" data-screen="reminders" aria-current="page"><svg aria-hidden="true"><use href="#i-bell"/></svg> Reminders</button>
+    <button class="btn" type="button" data-screen="places"><svg aria-hidden="true"><use href="#i-pin"/></svg> Saved places</button>
+  </nav>
+</dialog>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <header class="dialog-head"><h2 id="editor-title">New reminder</h2><button class="btn icon" type="button" data-close aria-label="Close editor"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <form id="editor-form">
+    <fieldset id="reminder-fields">
+      <label>Reminder<input id="reminder-text" required maxlength="500" placeholder="e.g. Pick up groceries"></label>
+      <label>Place<select id="reminder-place" required></select></label>
+    </fieldset>
+    <fieldset class="inline-place" id="place-fields" hidden disabled>
+      <h3 id="inline-title">New place</h3>
+      <label>Place name<input id="place-name" required maxlength="60" placeholder="e.g. Office"></label>
+      <button class="btn outline wide" id="capture-location" type="button"><svg aria-hidden="true"><use href="#i-locate"/></svg> Use current location</button>
+      <p id="location-result" class="location-note" role="status" hidden></p>
+      <p class="hint">Do this while you’re at the place. Connected Wi-Fi is saved automatically; no Wi-Fi is needed for location reminders.</p>
+    </fieldset>
+    <fieldset id="trigger-fields">
+      <label>When<select id="trigger"><option value="arrive">When I arrive</option><option value="dwell">After about 2 minutes there</option><option value="leave">When I leave</option></select></label>
+      <p class="hint">This reminder is for your next visit.</p>
+    </fieldset>
+    <div class="actions"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" id="save" type="submit">Save reminder</button></div>
+  </form>
+</dialog>
+
+<dialog id="permission-dialog" aria-labelledby="permission-title" aria-describedby="permission-reason">
+  <p class="permission-step" id="permission-step"></p>
+  <h2 id="permission-title"></h2>
+  <p class="meta" id="permission-reason"></p>
+  <div class="actions"><button class="btn" type="button" data-close>Not now</button><button class="btn primary" id="allow-permission" type="button"></button></div>
+</dialog>
+
+<dialog id="notifications" aria-labelledby="notification-title">
+  <header class="dialog-head"><h2 id="notification-title">Android notification preview</h2><button class="btn icon" type="button" data-close aria-label="Close notification preview"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="notification" id="running-notification" hidden>
+    <small>Remind Later · Silent</small><strong>Remind Later is running</strong><p class="meta">Watching for saved Wi-Fi arrivals</p>
+  </div>
+  <div class="notification" id="reminder-notification" hidden>
+    <small>Remind Later</small><strong id="notification-reminder-text"></strong><p class="meta" id="notification-reminder-place"></p>
+    <div class="actions"><button class="btn" id="notification-done" type="button">Done</button><button class="btn" id="notification-rearm" type="button">Next visit</button></div>
+  </div>
+  <p class="meta" id="no-notifications" hidden>No notifications right now.</p>
+</dialog>
+
+<template id="item-template">
+  <article class="card">
+    <svg aria-hidden="true"><use href="#i-pin"/></svg>
+    <div class="grow"><h3></h3><p class="meta"></p><div class="actions"></div></div>
+  </article>
+</template>
+<script>
+  const byId = id => document.getElementById(id);
+  const places = [
+    { id: 'office', name: 'Office', wifi: 'Office Wi-Fi' },
+    { id: 'home', name: 'Home', wifi: 'Home Wi-Fi' },
+    { id: 'market', name: 'Market', wifi: '' },
+  ];
+  const reminders = [
+    { text: 'Ask Maya about the budget', place: 'office', when: 'arrive', state: 'upcoming' },
+    { text: 'Take my laptop charger', place: 'office', when: 'leave', state: 'upcoming' },
+    { text: 'Pick up lemons', place: 'market', when: 'dwell', state: 'upcoming' },
+    { text: 'Water the plants', place: 'home', when: 'arrive', state: 'delivered' },
+  ];
+  const permissionSteps = [
+    { title: 'Allow precise location', reason: 'We use your location to save places, recognize a visit, and recognize saved Wi-Fi networks.', action: 'Allow location', paused: 'Allow precise location to turn on location reminders.' },
+    { title: 'Allow location in the background', reason: 'In Android settings, choose “Allow all the time” so reminders can work when your screen is locked.', action: 'Open settings', paused: 'Allow location all the time for reminders when your phone is locked.' },
+    { title: 'Allow notifications', reason: 'This lets us show your reminders and a quiet notification when Wi-Fi monitoring is running.', action: 'Allow notifications', paused: 'Allow notifications so you can see your reminders.' },
+  ];
+  let granted = permissionSteps.length;
+  let nextPlace = 0;
+  let creatingReminder;
+  let editingPlace;
+  let locationSample;
+  let requestedCapture = false;
+  const editor = byId('editor');
+  const editorForm = byId('editor-form');
+  const placeSelect = byId('reminder-place');
+  const placeFields = byId('place-fields');
+  const permissions = byId('permission-dialog');
+  const findPlace = id => places.find(place => place.id === id);
+  const allowed = () => granted === permissionSteps.length;
+
+  function card(title, detail, actions = {}) {
+    const node = byId('item-template').content.firstElementChild.cloneNode(true);
+    node.querySelector('h3').textContent = title;
+    node.querySelector('.meta').textContent = detail;
+    const controls = node.querySelector('.actions');
+    for (const [label, action] of Object.entries(actions)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = label;
+      button.setAttribute('aria-label', `${label}: ${title}`);
+      button.addEventListener('click', action);
+      controls.append(button);
+    }
+    controls.hidden = !controls.childElementCount;
+    if (controls.childElementCount === 1) node.append(controls);
+    return node;
+  }
+
+  function setState(reminder, state) {
+    reminder.state = state;
+    render();
+    byId('feedback').textContent = state === 'upcoming' ? 'Reminder set for your next visit.' : 'Reminder marked done.';
+    if (byId('notifications').open) byId('notifications').close();
+  }
+
+  function render() {
+    for (const state of ['upcoming', 'delivered', 'completed']) {
+      const items = reminders.filter(reminder => reminder.state === state);
+      const list = byId(`${state}-list`);
+      list.replaceChildren(...items.map(reminder => {
+        const name = findPlace(reminder.place).name;
+        const detail = { arrive: `When I arrive at ${name}`, leave: `When I leave ${name}`, dwell: `After about 2 minutes at ${name}` }[reminder.when];
+        const actions = {};
+        if (state !== 'completed') actions['Mark done'] = () => setState(reminder, 'completed');
+        if (state !== 'upcoming') actions['Next visit'] = () => setState(reminder, 'upcoming');
+        return card(reminder.text, detail, actions);
+      }));
+      if (state !== 'upcoming') byId(state).hidden = items.length === 0;
+      if (state === 'upcoming' && items.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No upcoming reminders. Add one for your next visit.';
+        list.append(empty);
+      }
+    }
+    byId('place-list').replaceChildren(...places.map(place =>
+      card(place.name, place.wifi ? 'Wi-Fi and location' : 'Location only', { Edit: () => openEditor(false, place) })
+    ));
+    byId('paused').hidden = allowed();
+    byId('paused-reason').textContent = permissionSteps[granted]?.paused ?? '';
+  }
+
+  function selectScreen(screen) {
+    byId('menu').close();
+    byId('reminders').hidden = screen !== 'reminders';
+    byId('places').hidden = screen !== 'places';
+    byId('screen-title').textContent = screen === 'reminders' ? 'Reminders' : 'Saved places';
+    byId('feedback').textContent = '';
+    for (const item of document.querySelectorAll('[data-screen]')) {
+      if (item.dataset.screen === screen) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+  }
+
+  function updatePlaceFields() {
+    const show = !creatingReminder || placeSelect.value === 'new';
+    placeFields.hidden = placeFields.disabled = !show;
+    byId('inline-title').hidden = !creatingReminder;
+  }
+
+  function showLocation() {
+    const result = byId('location-result');
+    result.hidden = !locationSample;
+    result.classList.remove('error');
+    result.textContent = !locationSample ? '' : locationSample.wifi
+      ? `Location selected · ${locationSample.wifi} saved`
+      : 'Location selected · no Wi-Fi. Using location only.';
+  }
+
+  function openEditor(forReminder, place = null) {
+    creatingReminder = forReminder;
+    editingPlace = place;
+    locationSample = place ? { wifi: place.wifi } : null;
+    editorForm.reset();
+    byId('reminder-text').setCustomValidity('');
+    byId('place-name').setCustomValidity('');
+    const title = forReminder ? 'New reminder' : place ? 'Edit place' : 'Add a place';
+    byId('editor-title').textContent = title;
+    byId('save').textContent = forReminder ? 'Save reminder' : 'Save place';
+    byId('place-name').value = place?.name ?? '';
+    byId('reminder-fields').hidden = byId('reminder-fields').disabled = !forReminder;
+    byId('trigger-fields').hidden = byId('trigger-fields').disabled = !forReminder;
+    placeSelect.replaceChildren(new Option('Choose a place', ''), ...places.map(p => new Option(p.name, p.id)), new Option('+ Add a place…', 'new'));
+    updatePlaceFields();
+    showLocation();
+    editor.showModal();
+    byId(forReminder ? 'reminder-text' : 'place-name').focus();
+  }
+
+  function captureLocation() {
+    if (granted === 0) {
+      requestedCapture = true;
+      openPermissions();
+      return;
+    }
+    locationSample = { wifi: byId('demo-wifi').value };
+    showLocation();
+  }
+
+  function showPermissionStep() {
+    const step = permissionSteps[granted];
+    byId('permission-step').textContent = `Reminders access · ${granted + 1} of ${permissionSteps.length}`;
+    byId('permission-title').textContent = step.title;
+    byId('permission-reason').textContent = step.reason;
+    byId('allow-permission').textContent = step.action;
+  }
+
+  function openPermissions() {
+    showPermissionStep();
+    permissions.showModal();
+    byId('allow-permission').focus();
+  }
+
+  function showNotifications() {
+    const monitoring = allowed() && reminders.some(r => r.state === 'upcoming' && r.when === 'arrive' && findPlace(r.place).wifi);
+    const delivered = allowed() ? reminders.find(r => r.state === 'delivered') : null;
+    byId('running-notification').hidden = !monitoring;
+    byId('reminder-notification').hidden = !delivered;
+    byId('no-notifications').hidden = Boolean(monitoring || delivered);
+    if (delivered) {
+      byId('notification-reminder-text').textContent = delivered.text;
+      byId('notification-reminder-place').textContent = `At ${findPlace(delivered.place).name}`;
+      byId('notification-done').onclick = () => setState(delivered, 'completed');
+      byId('notification-rearm').onclick = () => setState(delivered, 'upcoming');
+    }
+    byId('notifications').showModal();
+  }
+
+  byId('open-menu').addEventListener('click', () => byId('menu').showModal());
+  for (const item of document.querySelectorAll('[data-screen]')) item.addEventListener('click', () => selectScreen(item.dataset.screen));
+  for (const item of document.querySelectorAll('[data-close]')) item.addEventListener('click', () => item.closest('dialog').close());
+  byId('new-reminder').addEventListener('click', () => openEditor(true));
+  byId('new-place').addEventListener('click', () => openEditor(false));
+  placeSelect.addEventListener('change', updatePlaceFields);
+  byId('capture-location').addEventListener('click', captureLocation);
+  byId('first-launch').addEventListener('click', () => {
+    granted = 0;
+    selectScreen('reminders');
+    render();
+    openPermissions();
+  });
+  byId('review-permissions').addEventListener('click', openPermissions);
+  byId('show-notifications').addEventListener('click', showNotifications);
+  byId('allow-permission').addEventListener('click', () => {
+    granted++;
+    if (allowed()) permissions.close();
+    else showPermissionStep();
+  });
+  permissions.addEventListener('close', () => {
+    if (requestedCapture && granted > 0 && editor.open) captureLocation();
+    requestedCapture = false;
+    render();
+  });
+
+  for (const field of [byId('reminder-text'), byId('place-name')]) {
+    field.addEventListener('input', () => field.setCustomValidity(''));
+  }
+  editorForm.addEventListener('submit', event => {
+    event.preventDefault();
+    const textInput = byId('reminder-text');
+    const nameInput = byId('place-name');
+    const text = textInput.value.trim();
+    const name = nameInput.value.trim();
+    let placeId = placeSelect.value;
+    if (creatingReminder && !text) {
+      textInput.setCustomValidity('Enter a reminder.');
+      textInput.reportValidity();
+      return;
+    }
+    if (!placeFields.hidden) {
+      if (!name || places.some(place => place !== editingPlace && place.name.toLowerCase() === name.toLowerCase())) {
+        nameInput.setCustomValidity(name ? 'A place with this name already exists.' : 'Enter a place name.');
+        nameInput.reportValidity();
+        return;
+      }
+      if (!locationSample) {
+        const result = byId('location-result');
+        result.hidden = false;
+        result.classList.add('error');
+        result.textContent = 'Use your current location to save this place.';
+        byId('capture-location').focus();
+        return;
+      }
+      const place = editingPlace ?? { id: `place-${++nextPlace}` };
+      Object.assign(place, { name, wifi: locationSample.wifi });
+      if (!editingPlace) places.push(place);
+      placeId = place.id;
+    }
+    if (creatingReminder) reminders.unshift({ text, place: placeId, when: byId('trigger').value, state: 'upcoming' });
+    byId('feedback').textContent = creatingReminder ? 'Reminder saved.' : '';
+    editor.close();
+    render();
+  });
+  render();
+</script>
+</body>
+</html>

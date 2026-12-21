@@ -4,16 +4,15 @@ An Android app for reminders tied to familiar places. Built with Kotlin, Jetpack
 
 ## MVP
 
-- Save home, work, a market, or a custom place using current location or coordinates.
-- Configure a 100–1,000 m radius and optionally capture the connected Wi-Fi's SSID/BSSID.
-- Set one-shot arrival, departure, or dwell reminders (approximately two minutes for dwell).
+- Set one-shot arrival, departure, or dwell reminders (approximately two minutes for dwell) directly from **Reminders**.
+- Pick a saved place or capture a new one without leaving the reminder form. Connected Wi-Fi is saved automatically when available; otherwise reminders use location only.
 - Get native notifications with **Done** and **Next visit** actions.
 - Complete, rearm, and delete reminders; edit and remove places.
-- Review permission status, registration status, and recent detection events in Setup.
+- Review missing permissions from **Reminders**. Manage **Saved places** from the menu.
 - Store places, reminders, and logs locally. No account or application backend. Android backup is disabled for this location data.
 - Re-register geofences after reboot or app upgrade and on app resume when necessary.
 
-The app never requests Wi-Fi passwords. No map API key is required; address search and a map picker are future additions. You can copy decimal latitude/longitude from another maps app.
+The app never requests Wi-Fi passwords. To save a new place, you need to be there in person. No map API key is required.
 
 ## Build and install
 
@@ -34,24 +33,23 @@ Windows: use `gradlew.bat` instead of `./gradlew`.
 
 ## Try the app
 
-1. Open Setup and allow precise location, then **Allow all the time** in Android app settings, then notifications. Keep device location enabled.
-2. Add a place. Use current location or enter coordinates, choose the arrival radius, and optionally capture its connected Wi-Fi.
-3. Add a reminder and choose arrival, dwell, or departure.
-4. Leave and return to the place for an arrival reminder. There is intentionally no initial geofence trigger: creating a reminder while already there targets the next visit.
-5. For Wi-Fi arrivals with the screen off, turn on **Monitor Wi-Fi in background** in Setup. When an arrival reminder for a saved Wi-Fi network is armed, look for **Remind Later is running** in the notification shade.
-6. Review detection events in Setup and use **Retry registration** if geofence registration fails.
+1. On first launch, allow precise location, background location (**Allow all the time**), then notifications. Keep device location enabled. If you defer a permission, use **Review permissions** on the Reminders screen.
+2. Tap **New reminder**, type what to remember, and choose a **Place**. For a new place, choose **+ Add a place…**, name it, and tap **Use current location** while you’re there.
+3. Choose when to be reminded and tap **Save reminder**. If you added a place, both are saved together.
+4. Leave and return for an arrival reminder. Creating a reminder while already there targets the next visit, not the current one.
+5. For an upcoming arrival at a place with saved Wi-Fi, look for the quiet **Remind Later is running** notification. No switch is needed.
 
 ## Detection behavior and current limits
 
 Geofencing is the durable background mechanism. Google Play services delivers events to an explicit PendingIntent even when the app process is absent. Android may delay events by several minutes; this is not doorstep-precise positioning. Phone battery restrictions and disabled permissions/settings can prevent or delay delivery. Force-stopping the app prevents background operation until it is reopened.
 
-Wi-Fi is an optional extra arrival signal. **Monitor Wi-Fi in background** keeps the connection listener running with a quiet foreground-service notification while at least one armed arrival reminder targets a place with saved Wi-Fi. It requires precise and background location, device location enabled, and the **Wi-Fi monitoring** notification channel enabled. Turn it off in Setup or from the running notification. Without it, Wi-Fi detection works only while the app process is already alive; geofence events still check the current network.
+Wi-Fi is an extra arrival signal. The app automatically keeps the connection listener running with a quiet notification while at least one upcoming arrival reminder targets a place with saved Wi-Fi. This needs precise and background location, device location turned on, and the **Wi-Fi monitoring** notification channel enabled. If background Wi-Fi monitoring cannot start, location reminders still use geofencing.
 
 No scanning or polling. Existing connections at process startup are not new arrivals. Reopen the app after reboot, app update, or force-stop to resume monitoring. Android power restrictions can still interrupt detection.
 
 A saved SSID and, when available, BSSID must match. BSSID identifies an access point; mesh systems and offices with several access points may need multi-access-point support in a later version. A Wi-Fi connection can be detected before reaching the physical doorway. Wi-Fi is a presence hint, not proof of a specific room or floor.
 
-**Require saved Wi-Fi** gates arrival/dwell events on a matching connection. When Wi-Fi connects after the geofence event, the running monitor can still trigger an arrival, but not a dwell reminder. Leave reminders use geofencing, not Wi-Fi disconnects. A dwell reminder requires a dwell event and never fires from a Wi-Fi connection alone.
+A saved network is never required for geofence delivery, including for reminders created with the former **Require saved Wi-Fi** setting. Wi-Fi can trigger arrival only. Dwell and departure use geofencing, not Wi-Fi connections or disconnects.
 
 Reminders transition `ARMED → FIRED → DONE`; **Next visit** returns one to `ARMED`. A mutex serializes event handling to prevent normal Wi-Fi/geofence duplicate delivery. Notification posting and database writes cannot be one atomic transaction: a crash between them may cause redelivery. Notifications use a stable reminder tag so a redelivery replaces the same notification. Denied app notification permission leaves the reminder armed. Individual channel settings and Do Not Disturb still control whether an alert is visible or audible.
 
@@ -68,14 +66,14 @@ The UI reads Room flows through the ViewModel. Broadcast receivers process event
 
 ## Verification
 
-Unit tests cover event matching, Wi-Fi identity checks, strict Wi-Fi confirmation, dwell behavior, and duplicate suppression after delivery/completion. `lintDebug` checks Android API and permission usage.
+Unit tests cover event matching, Wi-Fi identity checks, dwell behavior, the next-visit guard, and duplicate suppression after delivery/completion. `lintDebug` checks Android API and permission usage.
 
 Physical device validation remains necessary before a release:
 
 - Test arrival, departure, and dwell with the screen off and with the app process terminated (separately from force-stop).
-- Test reboot, notification actions, permission denial/revocation, device location off, and battery saver.
-- Test home Wi-Fi, an office with multiple access points, no Wi-Fi, and a market near a road.
-- With Wi-Fi monitoring on, lock the screen before reconnecting to home Wi-Fi. Check that overlapping geofence delivery does not duplicate the alert, the running notification clears after the last eligible reminder fires, and **Next visit** reactivates it. Check **Turn off** and notification denial separately.
+- Test first-launch permission deferral and recovery, device location off, reboot, notification actions, and battery saver.
+- Create a reminder using a saved place, then add one inline with and without Wi-Fi. Switch place choices and return from settings to check draft retention. Check that canceling or failing to capture a location does not save a place.
+- Lock the screen before reconnecting to saved Wi-Fi. Check that overlapping geofence delivery does not duplicate the alert, the running notification clears after the last eligible reminder fires, and **Next visit** reactivates it. Also test an office with multiple access points and a market near a road.
 - Check that dwell avoids drive-by alerts, that delivered reminders do not refire, and that Next visit rearms correctly.
 - Measure real arrival latency and daily battery impact across Pixel, Samsung, and other target manufacturers.
 

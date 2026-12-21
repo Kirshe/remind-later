@@ -22,7 +22,6 @@ data class Reminder(
     val text: String,
     val placeId: String,
     val trigger: String = "ARRIVE",
-    val requireWifi: Boolean = false,
     val state: String = "ARMED",
     val createdAt: Long = System.currentTimeMillis(),
     val firedAt: Long? = null,

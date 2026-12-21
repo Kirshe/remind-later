@@ -51,7 +51,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     app.notifications.cancel(id)
                     if (rearm) {
                         val monitoring = app.wifiMonitoring
-                        if (monitoring.enabled.value && monitoring.requested.first()) monitoring.start()
+                        if (monitoring.armedArrivals.first()) monitoring.start()
                     }
                     app.engine.sync()
                 }

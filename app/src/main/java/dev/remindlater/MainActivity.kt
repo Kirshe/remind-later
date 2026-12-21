@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         val monitoring = (application as ReminderApp).wifiMonitoring
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                monitoring.requested.collect { if (it) monitoring.start() }
+                monitoring.armedArrivals.collect { if (it) monitoring.start() }
             }
         }
     }

@@ -11,6 +11,7 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.util.Log
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.location.*
@@ -18,6 +19,7 @@ import dev.remindlater.data.*
 import dev.remindlater.notifications.ReminderNotifications
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -28,7 +30,8 @@ class LocationEngine(
     private val notifications: ReminderNotifications,
     private val scope: CoroutineScope,
 ) {
-    val status = MutableStateFlow("Set up location access to enable reminders")
+    private val issue = MutableStateFlow<String?>(null)
+    val registrationIssue = issue.asStateFlow()
     private val syncMutex = Mutex()
     private val fireMutex = Mutex()
     private var registeredPlaces: List<Place>? = null
@@ -39,30 +42,25 @@ class LocationEngine(
 
     @SuppressLint("MissingPermission")
     suspend fun sync() = syncMutex.withLock {
-        if (!Permissions.fine(context) || !Permissions.background(context)) {
+        if (!Permissions.fine(context) || !Permissions.background(context) || !Permissions.locationEnabled(context)) {
             registeredPlaces = null
-            status.value = "Setup needed · allow precise location all the time"
-            return@withLock
-        }
-        if (!Permissions.locationEnabled(context)) {
-            registeredPlaces = null
-            status.value = "Location is turned off on this phone"
+            issue.value = null
             return@withLock
         }
         if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) != ConnectionResult.SUCCESS) {
-            status.value = "Google Play services is required for location reminders"
+            registeredPlaces = null
+            issue.value = "Check that Google Play services is installed and up to date."
             return@withLock
         }
         try {
             val armed = dao.armed()
             val places = dao.places().filter { p -> armed.any { it.placeId == p.id } }.sortedBy { it.id }
             if (places == registeredPlaces) {
-                status.value = monitoringStatus(places.size)
+                issue.value = null
                 return@withLock
             }
             client.removeGeofences(pendingIntent).await()
-            if (places.isEmpty()) { registeredPlaces = places; status.value = monitoringStatus(0); return@withLock }
-            if (places.size > 100) { status.value = "Too many active places · maximum is 100"; return@withLock }
+            if (places.isEmpty()) { registeredPlaces = places; issue.value = null; return@withLock }
             val fences = places.map { place ->
                 Geofence.Builder().setRequestId(place.id)
                     .setCircularRegion(place.latitude, place.longitude, place.radiusMeters)
@@ -73,19 +71,13 @@ class LocationEngine(
             // No initial trigger: reminders mean the next visit, not the current visit.
             client.addGeofences(GeofencingRequest.Builder().setInitialTrigger(0).addGeofences(fences).build(), pendingIntent).await()
             registeredPlaces = places
-            status.value = monitoringStatus(places.size)
+            issue.value = null
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             registeredPlaces = null
-            status.value = "Couldn't start monitoring · check diagnostics"
+            issue.value = "Couldn’t set up location detection for your saved places."
             log("Registration failed: ${e.message}")
         }
-    }
-
-    private fun monitoringStatus(count: Int) = when {
-        count == 0 -> "Ready · add a reminder to start monitoring"
-        !Permissions.notifications(context) -> "Monitoring · notifications need permission"
-        else -> "Monitoring $count ${if (count == 1) "place" else "places"}"
     }
 
     @SuppressLint("MissingPermission")
@@ -97,7 +89,7 @@ class LocationEngine(
             withTimeout(20_000) {
                 LocationServices.getFusedLocationProviderClient(context)
                     .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, token.token).await()
-                    ?: error("Couldn't get a location. Try outdoors or enter coordinates.")
+                    ?: error("Couldn’t get your location. Try again outdoors.")
             }
         } finally { token.cancel() }
     }
@@ -116,7 +108,7 @@ class LocationEngine(
 
     suspend fun onSignal(placeIds: List<String>, signal: String, observedAt: Long = System.currentTimeMillis()) = fireMutex.withLock {
         val places = dao.places().filter { it.id in placeIds }
-        val wifi = connectedWifi()
+        val wifi = if (signal == "WIFI") connectedWifi() else null
         val reminders = dao.armed()
         for (place in places) {
             log("$signal · ${place.name}")
@@ -127,8 +119,9 @@ class LocationEngine(
                 else -> observedAt
             }
             if (signal == "LEAVE") dao.clearVisit(place.id)
+            val wifiMatches = wifi != null && TriggerRules.wifiMatches(place, wifi.first, wifi.second)
             for (reminder in reminders.filter { it.placeId == place.id }) {
-                if (TriggerRules.shouldFire(reminder, signal, TriggerRules.wifiMatches(place, wifi.first, wifi.second), visitStartedAt)) {
+                if (TriggerRules.shouldFire(reminder, signal, wifiMatches, visitStartedAt)) {
                     if (!Permissions.notifications(context)) {
                         log("Notification blocked · ${reminder.text}. Reminder remains armed.")
                         continue
@@ -169,7 +162,9 @@ class LocationEngine(
         }
         try {
             connectivity.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), callback)
-        } catch (_: SecurityException) { status.value = "Network access unavailable" }
+        } catch (e: SecurityException) {
+            Log.w("LocationEngine", "Wi-Fi connection events unavailable", e)
+        }
     }
 
     private fun handleWifi(ssid: String?, bssid: String?) {
@@ -184,7 +179,7 @@ class LocationEngine(
     suspend fun onGeofenceError(code: Int) {
         syncMutex.withLock {
             registeredPlaces = null
-            status.value = "Detection interrupted · retry registration in Setup"
+            issue.value = "Location detection was interrupted."
         }
         log("Geofence error: ${GeofenceStatusCodes.getStatusCodeString(code)}")
     }

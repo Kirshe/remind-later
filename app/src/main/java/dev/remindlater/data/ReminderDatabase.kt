@@ -1,14 +1,15 @@
 package dev.remindlater.data
 
 import androidx.room.*
+import androidx.room.migration.AutoMigrationSpec
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ReminderDao {
     @Query("SELECT * FROM places ORDER BY name COLLATE NOCASE") fun observePlaces(): Flow<List<Place>>
     @Query("SELECT * FROM reminders ORDER BY createdAt DESC") fun observeReminders(): Flow<List<Reminder>>
-    @Query("SELECT * FROM events ORDER BY timestamp DESC LIMIT 50") fun observeEvents(): Flow<List<DetectionEvent>>
     @Query("SELECT * FROM places") suspend fun places(): List<Place>
+    @Query("SELECT * FROM places WHERE id = :id") suspend fun place(id: String): Place?
     @Query("SELECT * FROM reminders WHERE state = 'ARMED'") suspend fun armed(): List<Reminder>
     @Query("""
         SELECT EXISTS(
@@ -33,5 +34,13 @@ interface ReminderDao {
     @Transaction suspend fun deletePlace(id: String) { deleteRemindersAt(id); clearVisit(id); deletePlaceRow(id) }
 }
 
-@Database(entities = [Place::class, Reminder::class, DetectionEvent::class, PlaceVisit::class], version = 1, exportSchema = true)
+@DeleteColumn(tableName = "reminders", columnName = "requireWifi")
+class RemoveStrictWifi : AutoMigrationSpec
+
+@Database(
+    entities = [Place::class, Reminder::class, DetectionEvent::class, PlaceVisit::class],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = RemoveStrictWifi::class)],
+)
 abstract class ReminderDatabase : RoomDatabase() { abstract fun dao(): ReminderDao }

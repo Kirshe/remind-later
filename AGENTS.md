@@ -7,7 +7,7 @@ Remind Later is a local-only Android app for one-shot reminders tied to places: 
 ## Architecture & Data Flow
 
 - `MainActivity` hosts the Compose UI. `ReminderViewModel` exposes Room data as `StateFlow`; Compose collects it with `collectAsStateWithLifecycle`. The ViewModel validates edits, writes to Room, and calls `LocationEngine.sync()` to update geofences for places with armed reminders.
-- Play services sends geofence broadcasts to `GeofenceReceiver` even when the app process is absent. Opt-in `WifiMonitoringService` keeps the process alive with a running notification only while armed arrivals have saved Wi-Fi. Reuse the app-scoped callback; don't add polling or a second listener. Existing connections at process startup are not arrivals. Wi-Fi can trigger arrival or confirm a geofence arrival/dwell; it cannot trigger dwell or departure on its own.
+- Play services sends geofence broadcasts to `GeofenceReceiver` even when the app process is absent. `WifiMonitoringService` automatically keeps the process alive with a running notification while eligible armed arrivals have saved Wi-Fi. Reuse the app-scoped callback; don't add polling or a second listener. Existing connections at process startup are not arrivals. Wi-Fi can trigger arrival; dwell and departure use geofencing.
 - The engine serializes signal handling, tracks visits in Room, and delegates eligibility to `TriggerRules` before posting a notification. Reminders transition `ARMED → FIRED → DONE`; **Next visit** rearms them. Keep geofence registration free of initial triggers and preserve the arming-time guard so a reminder does not fire for an earlier visit. Notification denial leaves the reminder armed.
 
 ## Key Directories
@@ -34,7 +34,7 @@ Use `gradlew.bat` on Windows. For rule-only changes, add `--tests 'dev.remindlat
 
 - Follow official Kotlin style: `UpperCamelCase` types/composables, `lowerCamelCase` functions/properties. Persisted trigger and state values are uppercase strings; changes must account for existing Room rows and DAO queries.
 - Keep dependency wiring manual: `ReminderApp` owns the shared Room database, engine, and notifier. Use suspend DAO writes, `viewModelScope` for UI work, and the application IO scope for receivers. Receivers use `goAsync()`, a timeout, and `finish()` in `finally`.
-- Preserve coroutine cancellation. Surface user input failures through the ViewModel snackbar; report registration failures through engine status and Setup diagnostics.
+- Preserve coroutine cancellation. Keep save failures in the editor and show permission or registration recovery on the Reminders screen only when needed.
 
 ## Important Files
 
@@ -49,4 +49,4 @@ Use the checked-in Gradle wrapper with JDK 17+ and Android SDK 36. Set `sdk.dir`
 ## Testing & QA
 
 - [`TriggerRulesTest.kt`](app/src/test/java/dev/remindlater/location/TriggerRulesTest.kt) uses JUnit 4 for deterministic matching, state, and visit-time cases. Add rule regressions there with explicit timestamps when timing matters. No instrumented tests or coverage threshold are configured.
-- Use a physical device for background changes. Enable device location, grant precise and background location, and allow notifications. Check arrival/dwell/departure, screen-off and process-death delivery (distinct from force-stop), reboot, permission denial, and multi-AP/no-Wi-Fi behavior as applicable. Check Setup diagnostics and follow the device checklist in [`README.md`](README.md); JVM tests do not verify Android delivery.
+- Use a physical device for background changes. Enable device location, grant precise and background location, and allow notifications. Check arrival/dwell/departure, screen-off and process-death delivery (distinct from force-stop), reboot, permission denial, and multi-AP/no-Wi-Fi behavior as applicable. Follow the device checklist in [`README.md`](README.md); JVM tests do not verify Android delivery.
