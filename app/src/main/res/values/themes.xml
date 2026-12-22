@@ -2,8 +2,8 @@
     <style name="Theme.RemindLater" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#3D6651</item>
+        <item name="android:colorAccent">@color/theme_primary</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#F7F8F3</item>
+        <item name="android:windowBackground">@color/theme_canvas</item>
     </style>
 </resources>

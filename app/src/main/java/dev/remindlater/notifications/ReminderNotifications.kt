@@ -47,8 +47,15 @@ class ReminderActionReceiver : BroadcastReceiver() {
             try {
                 withTimeout(8_000) {
                     val rearm = intent.action == "REARM"
-                    app.database.dao().setState(id, if (rearm) "ARMED" else "DONE")
-                    app.notifications.cancel(id)
+                    val dao = app.database.dao()
+                    val changed = app.engine.withSignalLock {
+                        if (dao.reminder(id)?.state != "FIRED") false else {
+                            dao.setState(id, if (rearm) "ARMED" else "DONE")
+                            app.notifications.cancel(id)
+                            true
+                        }
+                    }
+                    if (!changed) return@withTimeout
                     if (rearm) {
                         val monitoring = app.wifiMonitoring
                         if (monitoring.armedArrivals.first()) monitoring.start()

@@ -9,19 +9,23 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -31,18 +35,18 @@ import dev.remindlater.notifications.ReminderNotifications
 internal enum class AccessStep(val title: String, val reason: String, val recovery: String) {
     Precise(
         "Allow precise location",
-        "We use your location to save places, recognize a visit, and recognize saved Wi-Fi networks.",
-        "Allow precise location to turn on location reminders.",
+        "Used to save places, detect visits, and read the connected Wi-Fi name.",
+        "Allow precise location to capture places and detect visits.",
     ),
     Background(
-        "Allow location in the background",
-        "Choose “Allow all the time” for location so reminders can work when your screen is locked.",
-        "Allow location all the time for reminders when your phone is locked.",
+        "Allow location all the time",
+        "So reminders fire even when Remind Later is closed or your screen is locked.",
+        "Choose “Allow all the time” so reminders work with your screen off.",
     ),
     Notifications(
         "Allow notifications",
-        "This lets us show your reminders and a quiet notification when Wi-Fi monitoring is running.",
-        "Allow notifications so you can see your reminders.",
+        "Shows your reminders and a quiet notification while watching saved Wi-Fi.",
+        "Allow notifications so you can see reminders when you arrive.",
     ),
     DeviceLocation(
         "Turn on device location",
@@ -89,8 +93,7 @@ internal fun rememberReminderAccess(onRefresh: () -> Unit): ReminderAccess {
     val activity = checkNotNull(LocalActivity.current)
     val preferences = remember(activity) { activity.getSharedPreferences("reminder_access", Context.MODE_PRIVATE) }
     var state by remember { mutableStateOf(readAccess(activity)) }
-    val firstLaunch = remember(preferences) { !preferences.getBoolean("intro_shown", false) }
-    var review by rememberSaveable { mutableStateOf(if (firstLaunch && state.problem != null) Review.Reminders else null) }
+    var review by rememberSaveable { mutableStateOf<Review?>(null) }
     var requestedStep by rememberSaveable { mutableStateOf<AccessStep?>(null) }
 
     fun refresh() {
@@ -104,14 +107,8 @@ internal fun rememberReminderAccess(onRefresh: () -> Unit): ReminderAccess {
     }
     val preciseLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissionResult() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permissionResult() }
-    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        requestedStep = null
-        refresh()
-    }
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { permissionResult() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
-    LaunchedEffect(Unit) {
-        if (firstLaunch) preferences.edit().putBoolean("intro_shown", true).apply()
-    }
     val step = when (review) {
         Review.Reminders -> state.problem
         Review.Capture -> state.captureProblem
@@ -171,23 +168,57 @@ internal fun rememberReminderAccess(onRefresh: () -> Unit): ReminderAccess {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AccessDialog(step: AccessStep, action: String, onRequest: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(step.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val colors = LocalPreviewColors.current
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            Modifier.padding(horizontal = 14.dp).widthIn(max = 392.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp), color = colors.sheet,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (step != AccessStep.DeviceLocation) {
-                    Text("Reminders access · ${step.ordinal + 1} of 3", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                    Text("ACCESS · ${step.ordinal + 1} OF 3", color = colors.primary, style = MaterialTheme.typography.labelSmall)
                 }
-                Text(step.reason)
-                if (step == AccessStep.Background && action == "Open settings") {
-                    Text("Open Permissions → Location in the app’s Android settings.")
+                Text(step.title, style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                Text(step.reason, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                if (step == AccessStep.Background) {
+                    Spacer(Modifier.height(6.dp))
+                    Surface(shape = RoundedCornerShape(12.dp), color = colors.canvas, border = BorderStroke(1.dp, colors.line)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (action == "Open settings") {
+                                Text("Open Permissions → Location.", color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            PermissionChoice("Allow all the time", true)
+                            PermissionChoice("Allow only while using the app", false)
+                        }
+                    }
+                }
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = colors.muted)) {
+                        Text("Not now")
+                    }
+                    Button(onClick = onRequest) { Text(action) }
                 }
             }
-        },
-        confirmButton = { Button(onClick = onRequest) { Text(action) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
-    )
+        }
+    }
+}
+
+@Composable
+private fun PermissionChoice(label: String, recommended: Boolean) {
+    val colors = LocalPreviewColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(15.dp).border(2.dp, if (recommended) colors.primary else colors.strongLine, CircleShape), contentAlignment = Alignment.Center) {
+            if (recommended) Box(Modifier.size(7.dp).background(colors.primary, CircleShape))
+        }
+        Text(
+            label, color = if (recommended) colors.ink else colors.muted, style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (recommended) FontWeight(650) else FontWeight.Normal,
+        )
+    }
 }

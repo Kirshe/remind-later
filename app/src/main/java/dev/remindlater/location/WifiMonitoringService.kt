@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -33,6 +35,10 @@ private const val TAG = "WifiMonitoring"
 internal class WifiMonitoring(private val context: Context, dao: ReminderDao) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     val armedArrivals = dao.observeArmedWifiArrivals().distinctUntilChanged()
+    private val isRunning = MutableStateFlow(false)
+    val running = isRunning.asStateFlow()
+
+    fun setRunning(running: Boolean) { isRunning.value = running }
 
     init {
         notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Wi-Fi monitoring", NotificationManager.IMPORTANCE_LOW))
@@ -94,6 +100,7 @@ class WifiMonitoringService : Service() {
             stopMonitoring()
             return START_NOT_STICKY
         }
+        monitoring.setRunning(true)
         watch?.cancel()
         watch = scope.launch {
             monitoring.armedArrivals.first { !it }
@@ -114,6 +121,7 @@ class WifiMonitoringService : Service() {
         scope.cancel()
         unregisterReceiver(settingsReceiver)
         stopForeground(STOP_FOREGROUND_REMOVE)
+        monitoring.setRunning(false)
         super.onDestroy()
     }
 

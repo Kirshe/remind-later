@@ -34,6 +34,15 @@ class LocationEngine(
     val registrationIssue = issue.asStateFlow()
     private val syncMutex = Mutex()
     private val fireMutex = Mutex()
+    private val currentWifi = MutableStateFlow<Pair<String?, String?>>(null to null)
+    internal val wifiSnapshot = currentWifi.asStateFlow()
+
+    internal suspend fun <T> withSignalLock(block: suspend () -> T): T = fireMutex.withLock { block() }
+
+    internal fun refreshWifiSnapshot() {
+        currentWifi.value = connectedWifi()
+    }
+
     private var registeredPlaces: List<Place>? = null
     private val client = LocationServices.getGeofencingClient(context)
     private val pendingIntent: PendingIntent
@@ -142,23 +151,38 @@ class LocationEngine(
         val seenNetworks = connectivity.allNetworks.filter {
             connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         }.toMutableSet()
+        refreshWifiSnapshot()
         val flags = if (Build.VERSION.SDK_INT >= 31) ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO else 0
+        val callbacks = object {
+            private var displayedNetwork: Network? = null
+
+            fun update(network: Network, wifi: Pair<String?, String?>) {
+                val newConnection = seenNetworks.add(network)
+                if (wifi.first != null) {
+                    displayedNetwork = network
+                    currentWifi.value = wifi
+                    if (newConnection) handleWifi(wifi.first, wifi.second)
+                }
+            }
+
+            fun lost(network: Network) {
+                seenNetworks.remove(network)
+                if (displayedNetwork == network) {
+                    displayedNetwork = null
+                    currentWifi.value = null to null
+                }
+            }
+        }
         val callback = if (Build.VERSION.SDK_INT >= 31) object : ConnectivityManager.NetworkCallback(flags) {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                if (!seenNetworks.add(network)) return
-                val info = caps.transportInfo as? WifiInfo ?: return
-                val ssid = info.ssid?.removeSurrounding("\"")
-                if (ssid == WifiManager.UNKNOWN_SSID) return
-                handleWifi(ssid, info.bssid)
+                val info = caps.transportInfo as? WifiInfo
+                val ssid = info?.ssid?.removeSurrounding("\"")?.takeUnless { it == WifiManager.UNKNOWN_SSID || it.isBlank() }
+                callbacks.update(network, ssid to info?.bssid?.takeUnless { it == "02:00:00:00:00:00" })
             }
-            override fun onLost(network: Network) { seenNetworks.remove(network) }
+            override fun onLost(network: Network) = callbacks.lost(network)
         } else object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                if (!seenNetworks.add(network)) return
-                val wifi = connectedWifi()
-                handleWifi(wifi.first, wifi.second)
-            }
-            override fun onLost(network: Network) { seenNetworks.remove(network) }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = callbacks.update(network, connectedWifi())
+            override fun onLost(network: Network) = callbacks.lost(network)
         }
         try {
             connectivity.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), callback)

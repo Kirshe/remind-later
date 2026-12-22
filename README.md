@@ -7,8 +7,8 @@ An Android app for reminders tied to familiar places. Built with Kotlin, Jetpack
 - Set one-shot arrival, departure, or dwell reminders (approximately two minutes for dwell) directly from **Reminders**.
 - Pick a saved place or capture a new one without leaving the reminder form. Connected Wi-Fi is saved automatically when available; otherwise reminders use location only.
 - Get native notifications with **Done** and **Next visit** actions.
-- Complete, rearm, and delete reminders; edit and remove places.
-- Review missing permissions from **Reminders**. Manage **Saved places** from the menu.
+- Filter reminders by place, edit them, and undo a completion, rearm, or deletion.
+- Manage saved places and add a reminder directly from the **Places** tab. Review missing access from **Reminders**.
 - Store places, reminders, and logs locally. No account or application backend. Android backup is disabled for this location data.
 - Re-register geofences after reboot or app upgrade and on app resume when necessary.
 
@@ -33,9 +33,9 @@ Windows: use `gradlew.bat` instead of `./gradlew`.
 
 ## Try the app
 
-1. On first launch, allow precise location, background location (**Allow all the time**), then notifications. Keep device location enabled. If you defer a permission, use **Review permissions** on the Reminders screen.
-2. Tap **New reminder**, type what to remember, and choose a **Place**. For a new place, choose **+ Add a place…**, name it, and tap **Use current location** while you’re there.
-3. Choose when to be reminded and tap **Save reminder**. If you added a place, both are saved together.
+1. Tap **+** on **Reminders** or choose a starter such as **At Home**. Type what to remember and choose **Arrive**, **Stay 2m**, or **Leave**.
+2. Under **Where**, choose a saved place or tap **New**. Name a new place and tap **Use current location** while you’re there. Android asks for precise location if it’s needed.
+3. Tap **Save reminder**. An inline place is saved with the reminder. Follow the prompts for background location (**Allow all the time**) and notifications. If you defer access, use **Review access** on **Reminders**.
 4. Leave and return for an arrival reminder. Creating a reminder while already there targets the next visit, not the current one.
 5. For an upcoming arrival at a place with saved Wi-Fi, look for the quiet **Remind Later is running** notification. No switch is needed.
 
@@ -47,7 +47,7 @@ Wi-Fi is an extra arrival signal. The app automatically keeps the connection lis
 
 No scanning or polling. Existing connections at process startup are not new arrivals. Reopen the app after reboot, app update, or force-stop to resume monitoring. Android power restrictions can still interrupt detection.
 
-A saved SSID and, when available, BSSID must match. BSSID identifies an access point; mesh systems and offices with several access points may need multi-access-point support in a later version. A Wi-Fi connection can be detected before reaching the physical doorway. Wi-Fi is a presence hint, not proof of a specific room or floor.
+Wi-Fi arrival matches the saved network name (SSID). To restrict it to one access point, edit a place and enter its BSSID under **Advanced signal settings**. Leave the BSSID blank to match any access point with the saved network name, useful on mesh networks. The same settings let you change the geofence radius. A Wi-Fi connection can be detected before reaching the physical doorway; it is a presence hint, not proof of a specific room or floor.
 
 A saved network is never required for geofence delivery, including for reminders created with the former **Require saved Wi-Fi** setting. Wi-Fi can trigger arrival only. Dwell and departure use geofencing, not Wi-Fi connections or disconnects.
 
@@ -82,7 +82,7 @@ No emulator or physical-device results should be inferred from a successful buil
 ## Next milestones
 
 1. Validate real-world reliability and improve Wi-Fi background delivery, including safe rearming and multi-access-point places.
-2. Add a map picker/address search, reminder editing, accessibility/localization polish, and richer registration health checks.
+2. Add a map picker/address search, accessibility/localization polish, and richer registration health checks.
 3. Add push-to-talk on-device speech recognition with device/language capability checks.
 4. Add authenticated sync, queued webhooks, and a backend MCP endpoint for reminder management.
 5. Add billing once recurring paid features are established.

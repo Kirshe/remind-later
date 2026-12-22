@@ -20,8 +20,10 @@ interface ReminderDao {
     """)
     fun observeArmedWifiArrivals(): Flow<Boolean>
     @Query("SELECT * FROM reminders WHERE id = :id") suspend fun reminder(id: String): Reminder?
+    @Query("SELECT * FROM reminders WHERE placeId = :placeId") suspend fun remindersAt(placeId: String): List<Reminder>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(place: Place)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(reminder: Reminder)
+    @Insert suspend fun restoreReminders(reminders: List<Reminder>)
     @Insert suspend fun log(event: DetectionEvent)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(visit: PlaceVisit)
     @Query("SELECT * FROM visits WHERE placeId = :placeId") suspend fun visit(placeId: String): PlaceVisit?
