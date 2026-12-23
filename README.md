@@ -26,9 +26,15 @@ Use **Places** to manage saved locations and add reminders for them. On **Remind
 
 Reminders, places, and recent event logs stay on the device. There’s no account, app backend, or continuous travel history. Android backup is disabled for app data.
 
-## Build and install
+## Download a debug APK
 
-The app requires **Android 10 or later** with **Google Play services** for geofencing. To build it, use **JDK 17 or later** and **Android SDK 36**. Set `sdk.dir` in the untracked `local.properties` file (Android Studio can create it):
+The app requires **Android 10 or later** with **Google Play services** for geofencing. In GitHub, open **Actions → Android APK**, select a successful run, and download **app-debug.apk** from **Artifacts**. CI builds and tests pushes to `master`, pull requests, and runs started with **Run workflow**. Downloads expire after 14 days.
+
+CI uses a fresh debug signing key for each build. Android may refuse to install the APK over a differently signed build. Uninstalling the old build deletes its saved places and reminders.
+
+## Build and install locally
+
+Use **JDK 17 or later** and **Android SDK 36**. Set `sdk.dir` in the untracked `local.properties` file (Android Studio can create it):
 
 ```properties
 sdk.dir=/path/to/Android/Sdk
